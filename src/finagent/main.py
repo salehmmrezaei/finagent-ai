@@ -2,6 +2,9 @@
 from fastapi import FastAPI
 
 from finagent.api.v1.users import router as users_router
+from finagent.api.v1.conversations import (
+    router as conversations_router,
+)
 
 
 app = FastAPI(
@@ -21,5 +24,10 @@ def health_check():
 
 app.include_router(
     users_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    conversations_router,
     prefix="/api/v1",
 )

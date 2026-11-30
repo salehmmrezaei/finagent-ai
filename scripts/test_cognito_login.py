@@ -4,7 +4,7 @@ import hashlib
 import secrets
 import time
 import webbrowser
-
+from uuid import uuid4
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -170,6 +170,75 @@ def main():
         print("User provisioning successful")
         print("Repeated provisioning returned the same user")
         print("User profile:", profile.json())
+
+        # Create a conversation.
+        conversation = client.post(
+            "http://127.0.0.1:8000/api/v1/conversations",
+            headers=headers,
+        )
+
+        conversation.raise_for_status()
+
+        conversation_id = conversation.json()["id"]
+
+        print("Conversation created:", conversation_id)
+
+        message_url = (
+            "http://127.0.0.1:8000/api/v1/conversations/"
+            f"{conversation_id}/messages"
+        )
+
+        payload = {
+            "client_message_id": str(uuid4()),
+            "content": (
+                "Buongiorno, vorrei richiedere "
+                "un prestito di 15.000 euro."
+            ),
+        }
+
+        # Send the first customer message.
+        message = client.post(
+            message_url,
+            headers=headers,
+            json=payload,
+        )
+
+        message.raise_for_status()
+
+        print("Message successfully saved:", message.json())
+
+        # Repeat the same submission.
+        repeated = client.post(
+            message_url,
+            headers=headers,
+            json=payload,
+        )
+
+        repeated.raise_for_status()
+
+        assert message.json()["id"] == repeated.json()["id"]
+
+        print("Message idempotency verified")
+
+        # Retrieve conversation history.
+        history = client.get(
+            message_url,
+            headers=headers,
+        )
+
+        history.raise_for_status()
+
+        messages = history.json()["messages"]
+
+        assert len(messages) == 1
+        assert messages[0]["id"] == message.json()["id"]
+        assert messages[0]["content"] == payload["content"]
+        assert messages[0]["sender"] == "customer"
+
+        print("Conversation history:", messages)
+
+        print("End-to-end communication test successful")
+
 
 
 if __name__ == "__main__":
