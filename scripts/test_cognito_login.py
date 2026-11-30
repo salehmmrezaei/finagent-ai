@@ -240,6 +240,157 @@ def main():
         print("End-to-end communication test successful")
 
 
+        
+        # Create a loan application.
+        application_url = (
+            "http://127.0.0.1:8000/api/v1/conversations/"
+            f"{conversation_id}/applications"
+        )
+
+        application_response = client.post(
+            application_url,
+            headers=headers,
+        )
+
+        application_response.raise_for_status()
+
+        application = application_response.json()
+
+        application_id = application["id"]
+
+        print("Loan application created:", application_id)
+
+        repeated = client.post(
+            application_url,
+            headers=headers,
+        )
+
+        repeated.raise_for_status()
+
+        assert repeated.json()["id"] == application_id
+
+        print("Application creation idempotency verified")
+
+        base_url = (
+            "http://127.0.0.1:8000/api/v1/applications/"
+            f"{application_id}"
+        )
+
+        # Activate the application.
+        activated = client.post(
+            f"{base_url}/activate",
+            headers=headers,
+            json={
+                "expected_revision": application["revision"],
+            },
+        )
+
+        activated.raise_for_status()
+
+        application = activated.json()
+
+        print("Application activated")
+
+        # Provide synthetic customer declarations.
+        updated = client.patch(
+            f"{base_url}/details",
+            headers=headers,
+            json={
+                "expected_revision": application["revision"],
+                "requested_amount_minor": 1_500_000,
+                "employment_type": "permanent",
+                "monthly_income_minor": 185_000,
+            },
+        )
+
+        updated.raise_for_status()
+
+        application = updated.json()
+
+        print("Application details saved")
+
+        # Determine the missing information.
+        requirements = client.get(
+            f"{base_url}/requirements",
+            headers=headers,
+        )
+
+        requirements.raise_for_status()
+
+        assessment = requirements.json()
+
+        assert assessment["missing_information"] == [
+            "income_basis"
+        ]
+
+        print("Missing information:", assessment)
+
+        # Supply the remaining declaration.
+        completed = client.patch(
+            f"{base_url}/details",
+            headers=headers,
+            json={
+                "expected_revision": application["revision"],
+                "income_basis": "net",
+            },
+        )
+
+        completed.raise_for_status()
+
+        application = completed.json()
+
+        # Verify the deterministic workflow result.
+        requirements = client.get(
+            f"{base_url}/requirements",
+            headers=headers,
+        )
+
+        requirements.raise_for_status()
+
+        assessment = requirements.json()
+
+        assert assessment["missing_information"] == []
+
+        assert (
+            assessment["next_action"]
+            == "document_workflow_required"
+        )
+
+        assert application["status"] == "active"
+
+        # Verify stale revision protection.
+        stale = client.patch(
+            f"{base_url}/details",
+            headers=headers,
+            json={
+                "expected_revision": application["revision"] - 1,
+                "requested_amount_minor": 500_000,
+            },
+        )
+
+        assert stale.status_code == 409
+
+        print("Stale revision protection verified")
+
+        # Retrieve the authoritative application state.
+        persisted = client.get(
+            base_url,
+            headers=headers,
+        )
+
+        persisted.raise_for_status()
+
+        assert (
+            persisted.json()["details"]["requested_amount_minor"]
+            == 1_500_000
+        )
+
+        print("Final application:", persisted.json())
+        print("Workflow assessment:", assessment)
+
+        print("End-to-end loan application test successful")
+
+
 
 if __name__ == "__main__":
     main()

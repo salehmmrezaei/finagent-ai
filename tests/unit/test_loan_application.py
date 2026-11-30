@@ -124,9 +124,12 @@ def test_withdraw(application, activate):
         {"currency": "USD"},
         {"income_basis": IncomeBasis.NET},
         {"employment_type": "invalid"},
+        {"requested_amount_minor": 2**63},
+        {"monthly_income_minor": 2**63},
     ],
 )
 def test_invalid_details(values):
+    
 
     with pytest.raises(InvalidApplicationDataError):
         ApplicationDetails(**values)
