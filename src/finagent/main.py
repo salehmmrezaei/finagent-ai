@@ -1,6 +1,8 @@
 
 from fastapi import FastAPI
-
+from finagent.api.v1.applications import (
+    router as applications_router,
+)
 from finagent.api.v1.users import router as users_router
 from finagent.api.v1.conversations import (
     router as conversations_router,
@@ -29,5 +31,10 @@ app.include_router(
 
 app.include_router(
     conversations_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    applications_router,
     prefix="/api/v1",
 )

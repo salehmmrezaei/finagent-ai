@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from uuid import UUID, uuid4
 
+MAX_BIGINT = 2**63 - 1
 
 class ApplicationStatus(str, Enum):
     DRAFT = "draft"
@@ -51,19 +52,23 @@ class ApplicationDetails:
         amount = self.requested_amount_minor
 
         if amount is not None and (
-            type(amount) is not int or amount <= 0
+            type(amount) is not int
+            or not 1 <= amount <= MAX_BIGINT
         ):
             raise InvalidApplicationDataError(
-                "Requested amount must be positive integer cents"
+                "Requested amount must be positive integer cents "
+                "within the supported storage range"
             )
 
         income = self.monthly_income_minor
 
         if income is not None and (
-            type(income) is not int or income < 0
+            type(income) is not int
+            or not 0 <= income <= MAX_BIGINT
         ):
             raise InvalidApplicationDataError(
-                "Income must be nonnegative integer cents"
+                "Income must be nonnegative integer cents "
+                "within the supported storage range"
             )
 
         if self.employment_type is not None and not isinstance(
